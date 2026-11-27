@@ -28,6 +28,14 @@ struct SafetyConfig {
   uint8_t maxCompartmentsPerFeed = 24;    // 1回あたりの最大区画数（8区画 × 3回転）
 };
 
+// 保存・復元用（NVS に丸ごと書き込む）
+struct SafetyState {
+  bool hasLast;
+  uint32_t lastSec;
+  uint32_t day;
+  uint8_t count;
+};
+
 struct Decision {
   Verdict verdict;
   uint32_t retryAfterSec;  // RejectMinInterval のとき、あと何秒で受け付けるか
@@ -48,6 +56,14 @@ class Safety {
   uint8_t feedsOn(uint32_t day) const { return day == day_ ? count_ : 0; }
   bool hasLastFeed() const { return hasLast_; }
   uint32_t lastFeedSec() const { return lastSec_; }
+
+  SafetyState state() const { return {hasLast_, lastSec_, day_, count_}; }
+  void restore(const SafetyState& s) {
+    hasLast_ = s.hasLast;
+    lastSec_ = s.lastSec;
+    day_ = s.day;
+    count_ = s.count;
+  }
 
   const SafetyConfig& config() const { return cfg_; }
   void setConfig(const SafetyConfig& cfg) { cfg_ = cfg; }

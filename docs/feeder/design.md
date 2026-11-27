@@ -169,22 +169,35 @@ ESP32 には起動時の動作に影響するピンがあり、使用を避け�
 
 ### 4.2 モジュール構成
 
+（実装に合わせて更新: v0.2.0）
+
 ```
 projects/rat-feeder/firmware/
 ├── platformio.ini
 ├── include/
 │   ├── config.h            # ピン定義、既定値
-│   └── secrets.example.h   # Wi-Fi/MQTT 認証情報の雛形（secrets.h にコピーして使う。secrets.h は git 管理外）
+│   └── secrets.example.h   # 秘密情報の雛形（secrets.h にコピーして使う。secrets.h は git 管理外）
+├── lib/feeder_core/src/    # Arduino に依存しないロジック（PC 上でテストする: test/）
+│   ├── safety.{h,cpp}      # 回数上限、最短間隔
+│   ├── schedule.{h,cpp}    # スケジュールの判定（追いつき実行、スキップ、次回予定）
+│   ├── feed_log.{h,cpp}    # 給餌ログ（リングバッファ）
+│   ├── clock.h             # UNIX 時刻 ⇔ 日本時間
+│   └── rotor.h             # 区画 → モーター位置
 └── src/
-    ├── main.cpp            # setup/loop。各モジュールを呼ぶだけ
-    ├── feeder.{h,cpp}      # モーター駆動と給餌の状態遷移
-    ├── safety.{h,cpp}      # 回数上限、最短間隔、二重実行の防止
-    ├── scheduler.{h,cpp}   # スケジュールの判定
-    ├── storage.{h,cpp}     # NVS への保存（設定、スケジュール、ログ、最終給餌時刻）
-    ├── net.{h,cpp}         # Wi-Fi、NTP、MQTT、OTA
-    ├── protocol.{h,cpp}    # MQTT メッセージと内部処理の対応づけ
-    └── panel.{h,cpp}       # ボタン、ブザー、LED、OLED
+    ├── main.cpp            # setup/loop。app を呼ぶだけ
+    ├── app.{h,cpp}         # まとめ役: 給餌要求の判定、タイマー、MQTT コマンドの処理、シリアルコマンド
+    ├── feeder.{h,cpp}      # モーター駆動
+    ├── panel.{h,cpp}       # ボタン、ブザー、LED
+    ├── storage.{h,cpp}     # NVS への保存（設定、スケジュール、ログ、安全状態）
+    ├── net.{h,cpp}         # Wi-Fi、NTP、OTA
+    ├── mqtt_link.{h,cpp}   # MQTT 接続とコマンドの受信キュー
+    ├── notifier.{h,cpp}    # Discord Webhook（送信キュー）
+    └── certs.h             # TLS ルート証明書（HiveMQ・Discord 用）
 ```
+
+- **時刻が分からないときの給餌**: 上限回数・最短間隔を判定できないため、ボタン短押し・リモート・タイマーは拒否し、ボタン長押し（人がその場にいる）だけ許可する。長押しで給餌した記録は、時刻が合った時点でさかのぼって safety に反映する
+- **ブロックする処理は給餌中に行わない**: MQTT の再接続（TLS で数秒かかる）、Discord への送信、OTA は、モーターが止まっている間だけ行う
+- **MQTT の QoS**: 使用ライブラリ（PubSubClient）の制約で、給餌器からの送信は QoS 0。受信（コマンド）は QoS 1。状態（`state`）は retain しているので、取りこぼしても次の送信で回復する
 
 - **ブロッキングしない作り**: `loop()` の中で各モジュールの `update()` を呼び、`delay()` は使わない。モーターが回っている間も通信やボタンの処理が止まらないようにする
 - **給餌の判断は safety に集約する**: 手動・タイマー・リモートのどこから来た給餌要求も、必ず `safety` を通ってから `feeder` に渡す

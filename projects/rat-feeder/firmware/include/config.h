@@ -31,3 +31,24 @@ constexpr uint32_t BUTTON_LONG_MS = 5000;       // 長押しで上限を解除�
 
 // --- シリアル ---
 constexpr uint32_t SERIAL_BAUD = 115200;
+
+// --- タイマー ---
+constexpr uint16_t SCHEDULE_GRACE_MIN = 15;  // 予定時刻からこの分数以内なら追いつき実行
+
+// --- ネットワーク ---
+constexpr const char* NTP_SERVER1 = "ntp.nict.jp";
+constexpr const char* NTP_SERVER2 = "pool.ntp.org";
+constexpr const char* HOSTNAME = "rat-feeder";
+constexpr uint32_t WIFI_RETRY_MS = 10000;
+constexpr uint32_t MQTT_RETRY_MS = 5000;
+constexpr uint32_t STATE_PUBLISH_MS = 5UL * 60 * 1000;  // 状態を定期的に送る間隔
+constexpr uint16_t MQTT_BUFFER_SIZE = 6144;             // ログ 50 件の JSON が入る大きさ
+constexpr uint8_t RECENT_COMMAND_IDS = 20;              // 二重実行を防ぐために覚えておくコマンド ID の数
+
+// 秘密情報（secrets.h がなければ雛形でビルドだけは通す）
+#if __has_include("secrets.h")
+#include "secrets.h"
+#else
+#warning "include/secrets.h がありません。secrets.example.h をコピーして作成してください（ダミー値でビルドします）"
+#include "secrets.example.h"
+#endif
